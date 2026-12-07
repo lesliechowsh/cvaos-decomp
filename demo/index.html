@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>Castlevania: Aria of Sorrow — Castle Map</title>
+<style>
+  :root {
+    --ink: #ece5d4;
+    --muted: #98a0b6;
+    --faint: #6c748a;
+    --gold: #e9c46a;
+    --gold-bright: #ffdd8a;
+    --panel-a: rgba(17, 20, 32, 0.82);
+    --panel-b: rgba(7, 9, 16, 0.86);
+    --line: rgba(233, 196, 106, 0.16);
+    --line-soft: rgba(255, 255, 255, 0.07);
+    --cyan: #5df0e6;
+    --violet: #bb86ff;
+    --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Times New Roman", serif;
+    --sans: "Avenir Next", Avenir, "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+    --mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: #04050a;
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #stage { position: fixed; inset: 0; }
+
+  #scene-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+    cursor: grab;
+    touch-action: none;
+  }
+  #scene-canvas:active { cursor: grabbing; }
+  #scene-canvas.is-over-cell { cursor: pointer; }
+
+  .vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 70% 60% at 52% 44%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.34) 78%, rgba(0, 0, 0, 0.62) 100%),
+      linear-gradient(180deg, rgba(4, 5, 10, 0.55) 0%, rgba(4, 5, 10, 0) 20%, rgba(4, 5, 10, 0) 74%, rgba(4, 5, 10, 0.6) 100%);
+  }
+
+  .grain {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0.05;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ---------- glass panels ---------- */
+
+  .glass {
+    position: relative;
+    background:
+      linear-gradient(160deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 42%),
+      linear-gradient(165deg, var(--panel-a), var(--panel-b));
+    border: 1px solid var(--line-soft);
+    box-shadow:
+      0 26px 70px rgba(0, 0, 0, 0.55),
+      0 2px 10px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.055);
+    backdrop-filter: blur(18px) saturate(1.25);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+    border-radius: 16px;
+  }
+
+  .glass::before {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    top: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(233, 196, 106, 0.5), transparent);
+    opacity: 0.75;
+    pointer-events: none;
+  }
+
+  /* ---------- left rail ---------- */
+
+  .rail-left {
+    position: absolute;
+    z-index: 10;
+    top: 22px;
+    left: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(500px, calc(100vw - 48px));
+    pointer-events: none;
+  }
+  .rail-left > * { pointer-events: auto; }
+
+  .masthead { padding: 17px 22px 15px; overflow: hidden; }
+
+  .eyebrow {
+    margin: 0 0 7px;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: #a9a28f;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(21px, 1.75vw, 28px);
+    line-height: 1.14;
+    letter-spacing: 0.005em;
+    color: #f5efe0;
+    text-shadow: 0 2px 26px rgba(0, 0, 0, 0.55);
+  }
+  h1 .colon, h1 .dash { color: rgba(233, 196, 106, 0.55); }
+  h1 em {
+    font-style: normal;
+    color: var(--gold);
+    text-shadow: 0 0 28px rgba(233, 196, 106, 0.28);
+  }
+  .title-break {
+    display: block;
+    margin-top: 5px;
+    font-size: 0.72em;
+    letter-spacing: 0.16em;
+  }
+  .title-break .dash { margin-right: 0.18em; }
+
+  .kpis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 13px;
+  }
+  .kpi {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    min-width: 86px;
+    padding: 6px 11px 7px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.032);
+  }
+  .kpi-label {
+    font-size: 8.5px;
+    font-weight: 600;
+    letter-spacing: 0.17em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .kpi-value {
+    font-family: var(--serif);
+    font-size: 19px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: #f5eee0;
+  }
+  .kpi--save .kpi-value { color: var(--cyan); }
+  .kpi--warp .kpi-value { color: var(--violet); }
+
+  /* ---------- legend ---------- */
+
+  .area-panel { padding: 13px 15px 12px; }
+
+  .panel-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 1px 4px 0;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #b7b09e;
+  }
+  .panel-hint {
+    font-size: 8.5px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--faint);
+    text-transform: uppercase;
+  }
+
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(6, auto);
+    grid-auto-flow: column;
+    gap: 2px 4px;
+    margin-top: 8px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 7px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+    color: #c8c2b4;
+    font: 500 11px/1.1 var(--sans);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.2s ease;
+  }
+  .legend-item:hover { background: rgba(255, 255, 255, 0.055); color: #f0eadc; }
+  .legend-item:focus-visible { outline: 1px solid var(--gold); outline-offset: 1px; }
+  .legend-item.active {
+    background: rgba(233, 196, 106, 0.1);
+    border-color: rgba(233, 196, 106, 0.4);
+    color: #fbf5e6;
+  }
+  .legend-item.dimmed { opacity: 0.38; }
+
+  .legend-swatch {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    box-shadow: 0 0 9px currentColor;
+  }
+  .legend-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .legend-count {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: rgba(255, 255, 255, 0.32);
+    padding-left: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- info panel ---------- */
+
+  .info-panel {
+    position: absolute;
+    z-index: 12;
+    right: 22px;
+    bottom: 68px;
+    width: 356px;
+    max-height: calc(100% - 158px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 15px 17px 16px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(233, 196, 106, 0.28) transparent;
+  }
+  .info-panel::-webkit-scrollbar { width: 8px; }
+  .info-panel::-webkit-scrollbar-thumb {
+    background: rgba(233, 196, 106, 0.24);
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  .info-head { display: flex; align-items: flex-start; gap: 11px; padding-right: 20px; }
+  .area-dot {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    margin-top: 4px;
+    border-radius: 50%;
+  }
+  .info-title {
+    font-family: var(--serif);
+    font-size: 19px;
+    line-height: 1.15;
+    color: #f6f0e1;
+  }
+  .info-sub {
+    margin-top: 3px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .info-close {
+    position: absolute;
+    top: 9px;
+    right: 10px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: none;
+    color: var(--faint);
+    font-size: 16px;
+    line-height: 20px;
+    cursor: pointer;
+  }
+  .info-close:hover { color: #f0eadb; background: rgba(255, 255, 255, 0.06); }
+
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #c6c1b4;
+    background: rgba(255, 255, 255, 0.035);
+  }
+  .badge--save { color: var(--cyan); border-color: rgba(93, 240, 230, 0.35); background: rgba(93, 240, 230, 0.07); }
+  .badge--warp { color: var(--violet); border-color: rgba(187, 134, 255, 0.35); background: rgba(187, 134, 255, 0.07); }
+  .badge--plain { color: var(--faint); }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .stat {
+    padding: 7px 9px;
+    border: 1px solid rgba(255, 255, 255, 0.055);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.025);
+  }
+  .stat-label {
+    display: block;
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+  .stat-value {
+    display: block;
+    margin-top: 3px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #e8e2d4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .section { margin-top: 13px; }
+  .section h3 {
+    margin: 0 0 7px;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #a79f8d;
+  }
+
+  .entity-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .entity-tile {
+    padding: 6px 7px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.022);
+  }
+  .entity-tile.zero { opacity: 0.34; }
+  .entity-value {
+    display: block;
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1;
+    color: #f1ebdd;
+    font-variant-numeric: tabular-nums;
+  }
+  .entity-label {
+    display: block;
+    margin-top: 4px;
+    font-size: 7.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 3px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.03);
+    color: #cfc9bb;
+    font-size: 10px;
+    line-height: 1.35;
+  }
+  .chip b {
+    font-family: var(--mono);
+    font-size: 8.5px;
+    font-weight: 500;
+    color: var(--gold);
+  }
+  .empty { font-size: 10px; color: var(--faint); font-style: italic; }
+
+  /* ---------- hint bar ---------- */
+
+  .hint-bar {
+    position: absolute;
+    z-index: 11;
+    left: 50%;
+    bottom: 17px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    max-width: calc(100vw - 48px);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 10px;
+    letter-spacing: 0.035em;
+    color: #a9afbf;
+    white-space: nowrap;
+  }
+  .hint-bar > span { display: inline-flex; align-items: center; gap: 5px; }
+  .hint-bar .hint-sep {
+    width: 1px;
+    height: 12px;
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .hint-bar .hint-meta {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+  }
+  kbd {
+    padding: 2px 5px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #e7e1d2;
+    font-family: var(--mono);
+    font-size: 9px;
+    line-height: 1;
+  }
+  .auto-on kbd { border-color: rgba(233, 196, 106, 0.45); color: var(--gold); }
+
+  /* ---------- tooltip ---------- */
+
+  .tooltip {
+    position: fixed;
+    z-index: 30;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    padding: 7px 10px 8px;
+    border: 1px solid rgba(233, 196, 106, 0.28);
+    border-radius: 8px;
+    background: rgba(7, 9, 16, 0.92);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: #ded8c8;
+    white-space: nowrap;
+  }
+  .tooltip .tt-area { color: var(--gold); font-weight: 600; }
+  .tooltip .tt-room { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+
+  /* ---------- overlays ---------- */
+
+  .loading {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: radial-gradient(circle at 50% 44%, #0b1020 0%, #04050a 62%);
+    transition: opacity 0.7s ease;
+  }
+  .loading.done { opacity: 0; pointer-events: none; }
+  .loading p {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 18px;
+    letter-spacing: 0.08em;
+    color: #ded6c3;
+  }
+  .loading span {
+    margin-top: -10px;
+    font-size: 8.5px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #6e768d;
+  }
+  .sigil {
+    position: relative;
+    width: 66px;
+    height: 66px;
+    animation: sigil-spin 7s linear infinite;
+  }
+  .sigil::before, .sigil::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid rgba(233, 196, 106, 0.5);
+    transform: rotate(45deg);
+    border-radius: 4px;
+  }
+  .sigil::after {
+    inset: 14px;
+    border-color: rgba(93, 240, 230, 0.45);
+    animation: sigil-pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes sigil-spin { to { transform: rotate(360deg); } }
+  @keyframes sigil-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+  .error-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: radial-gradient(circle at 50% 44%, #160b10 0%, #04050a 65%);
+  }
+  .error-card {
+    width: min(620px, 100%);
+    padding: 26px 28px;
+    border: 1px solid rgba(233, 120, 106, 0.35);
+    border-radius: 16px;
+    background: rgba(12, 8, 12, 0.86);
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7);
+  }
+  .error-card h2 {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: 23px;
+    color: #f0d9c8;
+  }
+  .error-card pre {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.4);
+    color: #ffb8a8;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 200px;
+    overflow: auto;
+  }
+  .error-card p { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+  .error-card code { color: var(--gold); font-family: var(--mono); font-size: 11px; }
+
+  /* ---------- responsive ---------- */
+
+  @media (max-width: 1199px) {
+    .info-panel { max-height: calc(100% - 158px); }
+  }
+  @media (max-width: 900px) {
+    .rail-left { top: 14px; left: 14px; width: min(520px, calc(100vw - 28px)); }
+    .masthead { padding: 14px 16px 12px; }
+    .kpi { min-width: 72px; padding: 5px 9px 6px; }
+    .info-panel { right: 14px; bottom: 60px; width: min(356px, calc(100vw - 28px)); max-height: calc(100% - 80px); }
+    .hint-bar { gap: 9px; font-size: 9px; bottom: 12px; padding: 7px 12px; }
+    .hint-bar .hide-sm { display: none; }
+  }
+  @media (max-width: 640px) {
+    .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .panel-hint { display: none; }
+    .hint-bar .hide-xs { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene-canvas" aria-label="Interactive 3D map of Castlevania: Aria of Sorrow"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="rail-left">
+    <header class="glass masthead">
+      <p class="eyebrow">GBA Cartography · rendered in three.js</p>
+      <h1>Castlevania<span class="colon">:</span> Aria of Sorrow
+        <span class="title-break"><span class="dash">—</span> <em>Castle Map</em></span>
+      </h1>
+      <div class="kpis" id="kpis">
+        <div class="kpi"><span class="kpi-label">Cells</span><span class="kpi-value" id="kpi-cells">—</span></div>
+        <div class="kpi"><span class="kpi-label">Rooms</span><span class="kpi-value" id="kpi-rooms">—</span></div>
+        <div class="kpi kpi--save"><span class="kpi-label">Save</span><span class="kpi-value" id="kpi-save">—</span></div>
+        <div class="kpi kpi--warp"><span class="kpi-label">Warp</span><span class="kpi-value" id="kpi-warp">—</span></div>
+      </div>
+    </header>
+
+    <aside class="glass area-panel" aria-label="Castle areas">
+      <div class="panel-title"><span>Castle Areas</span><span class="panel-hint">click to isolate</span></div>
+      <div class="legend" id="legend" role="group"></div>
+    </aside>
+  </div>
+
+  <aside class="glass info-panel" id="info-panel" aria-live="polite" hidden></aside>
+
+  <div class="glass hint-bar" id="hint-bar">
+    <span><kbd>drag</kbd> orbit</span>
+    <span class="hide-xs"><kbd>scroll</kbd> zoom</span>
+    <span class="hide-sm"><kbd>right-drag</kbd> pan</span>
+    <span><kbd>click</kbd> inspect</span>
+    <span class="hide-xs"><kbd>R</kbd> reset</span>
+    <span id="hint-auto"><kbd>space</kbd> auto-rotate</span>
+    <span class="hint-sep" aria-hidden="true"></span>
+    <span class="hint-meta" id="hint-meta">— draw calls</span>
+  </div>
+
+  <div class="tooltip" id="tooltip" hidden></div>
+
+  <div class="loading" id="loading">
+    <div class="sigil" aria-hidden="true"></div>
+    <p>Drawing the castle…</p>
+    <span>parsing map data</span>
+  </div>
+
+  <div class="error-screen" id="error-screen" hidden>
+    <div class="error-card">
+      <h2>The castle failed to manifest</h2>
+      <pre id="error-message"></pre>
+      <p>Serve the demo directory over HTTP: <code>python3 -m http.server 8000 -d demo</code> — then open <code>http://localhost:8000/</code>.</p>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
